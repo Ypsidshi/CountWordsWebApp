@@ -1,0 +1,4 @@
+tornado>=6.4
+# только для тестов:
+pyyaml
+jsonschema

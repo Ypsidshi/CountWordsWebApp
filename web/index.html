@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Частоты длин слов</title>
+<style>
+  body { font-family: sans-serif; max-width: 640px; margin: 2em auto; padding: 0 1em; }
+  textarea { width: 100%; height: 9em; box-sizing: border-box; }
+  button { margin: .6em .4em .6em 0; padding: .4em 1em; }
+  table { border-collapse: collapse; width: 100%; margin-top: .5em; }
+  th, td { border: 1px solid #999; padding: .3em .6em; text-align: center; }
+  #status { margin-top: .6em; } .error { color: #b00020; }
+</style>
+</head>
+<body>
+<h1>Частоты длин слов</h1>
+<label for="text">Введите текст:</label>
+<textarea id="text"></textarea>
+<div><button id="go">Подсчитать</button><button id="clear">Очистить</button></div>
+<table id="result" hidden>
+  <thead><tr><th>Длина слова</th><th>Количество слов</th></tr></thead>
+  <tbody></tbody>
+</table>
+<div id="status"></div>
+<script>
+const $ = id => document.getElementById(id);
+async function calculate() {
+  const status = $("status"); status.className = "";
+  try {
+    const resp = await fetch("/api/v1/word-lengths", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text: $("text").value})
+    });
+    const data = await resp.json();
+    if (!resp.ok) { throw new Error(data.error.message); }
+    const body = $("result").querySelector("tbody");
+    body.innerHTML = "";
+    for (const row of data.table) {
+      const tr = body.insertRow();
+      tr.insertCell().textContent = row.length;
+      tr.insertCell().textContent = row.count;
+    }
+    $("result").hidden = data.table.length === 0;
+    status.textContent = data.total_words ? "Всего слов: " + data.total_words : "В тексте нет слов.";
+  } catch (e) {
+    status.className = "error";
+    status.textContent = "Ошибка: " + e.message;
+  }
+}
+$("go").onclick = calculate;
+$("clear").onclick = () => { $("text").value = ""; $("result").hidden = true; $("status").textContent = ""; };
+</script>
+</body>
+</html>

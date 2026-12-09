@@ -1,0 +1,126 @@
+openapi: 3.0.3
+info:
+  title: Сервис подсчёта частот длин слов
+  description: >
+    Микросервис принимает текст и возвращает распределение длин его слов.
+    Слова разделяются пробельными символами; из слов удаляются все символы,
+    кроме букв и цифр (знаки препинания игнорируются).
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:8888
+    description: Локальный запуск
+paths:
+  /api/v1/health:
+    get:
+      summary: Проверка работоспособности сервиса
+      operationId: getHealth
+      responses:
+        "200":
+          description: Сервис работает
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /api/v1/word-lengths:
+    post:
+      summary: Подсчитать частоты длин слов в тексте
+      operationId: calculateWordLengths
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TextRequest"
+            example:
+              text: "Мама мыла раму, и рама стояла."
+      responses:
+        "200":
+          description: Таблица частот, упорядоченная по возрастанию длины слова
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WordLengthsResponse"
+              example:
+                total_words: 6
+                table:
+                  - {length: 1, count: 1}
+                  - {length: 4, count: 4}
+                  - {length: 6, count: 1}
+        "400":
+          description: Некорректный запрос (не JSON, нет поля text, text не строка)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "405":
+          description: Метод не поддерживается (разрешён только POST)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: Текст длиннее допустимого (1 000 000 символов)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: Content-Type не равен application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    TextRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          maxLength: 1000000
+          description: Анализируемый текст
+    LengthCount:
+      type: object
+      required: [length, count]
+      properties:
+        length:
+          type: integer
+          minimum: 1
+          description: Длина слова в символах
+        count:
+          type: integer
+          minimum: 1
+          description: Количество слов этой длины
+    WordLengthsResponse:
+      type: object
+      required: [total_words, table]
+      properties:
+        total_words:
+          type: integer
+          minimum: 0
+        table:
+          type: array
+          description: Строки таблицы по возрастанию length; отсутствующие длины не перечисляются
+          items:
+            $ref: "#/components/schemas/LengthCount"
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [invalid_json, invalid_text, text_too_long, unsupported_media_type, not_found, http_error]
+            message:
+              type: string
