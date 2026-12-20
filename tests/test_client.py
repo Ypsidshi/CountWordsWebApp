@@ -59,8 +59,10 @@ class ClientTest(unittest.TestCase):
         self.assertIn("Не удалось подключиться", str(ctx.exception))
 
     def run_cli(self, *args, stdin=None):
+        env = {**os.environ, "PYTHONUTF8": "1"}
         return subprocess.run([sys.executable, CLIENT, *args], input=stdin,
-                              capture_output=True, text=True, encoding="utf-8")
+                              capture_output=True, text=True, encoding="utf-8",
+                              env=env)
 
     def test_cli_text_argument(self):
         r = self.run_cli("--url", self.url, "--text", "раз два три")
@@ -82,6 +84,22 @@ class ClientTest(unittest.TestCase):
             os.unlink(f.name)
         self.assertEqual(r.returncode, 0)
         self.assertIn("Всего слов: 3", r.stdout)
+
+    def test_cli_missing_file(self):
+        r = self.run_cli("--url", self.url, "--file", "no_such_file.txt")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Не удалось прочитать файл", r.stderr)
+
+    def test_cli_wrong_encoding(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile("wb", delete=False) as f:
+            f.write("Мама".encode("cp1251"))
+        try:
+            r = self.run_cli("--url", self.url, "--file", f.name)
+        finally:
+            os.unlink(f.name)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("UTF-8", r.stderr)
 
     def test_cli_connection_error_exit_code(self):
         r = self.run_cli("--url", "http://127.0.0.1:9", "--text", "а")

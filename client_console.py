@@ -14,7 +14,8 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict
 
-from word_length_freq import format_table
+from word_length_freq import (ENCODING_ERROR, format_table,
+                              use_utf8_for_pipe)
 
 
 def call_service(base_url: str, text: str, timeout: float = 10.0) -> Dict[str, Any]:
@@ -49,13 +50,21 @@ def main() -> int:
     source.add_argument("--file", help="файл с текстом (UTF-8)")
     args = parser.parse_args()
 
-    if args.text is not None:
-        text = args.text
-    elif args.file:
-        with open(args.file, encoding="utf-8") as f:
-            text = f.read()
-    else:
-        text = sys.stdin.read()
+    try:
+        if args.text is not None:
+            text = args.text
+        elif args.file:
+            with open(args.file, encoding="utf-8-sig") as f:
+                text = f.read()
+        else:
+            use_utf8_for_pipe()
+            text = sys.stdin.read()
+    except OSError as exc:
+        print(f"Не удалось прочитать файл: {exc}", file=sys.stderr)
+        return 1
+    except UnicodeDecodeError:
+        print(ENCODING_ERROR, file=sys.stderr)
+        return 1
 
     try:
         data = call_service(args.url, text)

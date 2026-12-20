@@ -3,13 +3,36 @@ info:
   title: Сервис подсчёта частот длин слов
   description: >
     Микросервис принимает текст и возвращает распределение длин его слов.
-    Слова разделяются пробельными символами; из слов удаляются все символы,
-    кроме букв и цифр (знаки препинания игнорируются).
+    Слово состоит из букв и цифр; пробельные символы и знаки препинания
+    разделяют слова. Дефис и апостроф внутри слова, точка и запятая внутри
+    числа удаляются без разрыва.
   version: 1.0.0
 servers:
   - url: http://127.0.0.1:8888
     description: Локальный запуск
 paths:
+  /:
+    get:
+      summary: Веб-страница клиента
+      operationId: getIndex
+      responses:
+        "200":
+          description: HTML-страница
+          content:
+            text/html:
+              schema:
+                type: string
+  /api/v1/openapi.yaml:
+    get:
+      summary: Спецификация программного интерфейса
+      operationId: getSpec
+      responses:
+        "200":
+          description: Этот документ
+          content:
+            application/yaml:
+              schema:
+                type: string
   /api/v1/health:
     get:
       summary: Проверка работоспособности сервиса

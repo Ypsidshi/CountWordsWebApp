@@ -50,7 +50,7 @@ class WordLengthsHandler(BaseHandler):
             return
         try:
             body = json.loads(self.request.body.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
             self.write_error_json(400, "invalid_json", "Тело запроса не является корректным JSON")
             return
         text: Optional[Any] = body.get("text") if isinstance(body, dict) else None
@@ -83,13 +83,17 @@ class IndexHandler(tornado.web.RequestHandler):
             self.finish(f.read())
 
 
+ROUTES = [
+    (r"/", IndexHandler),
+    (API_PREFIX + r"/health", HealthHandler),
+    (API_PREFIX + r"/word-lengths", WordLengthsHandler),
+    (API_PREFIX + r"/openapi\.yaml", SpecHandler),
+]
+
+
 def make_app() -> tornado.web.Application:
-    return tornado.web.Application([
-        (r"/", IndexHandler),
-        (API_PREFIX + r"/health", HealthHandler),
-        (API_PREFIX + r"/word-lengths", WordLengthsHandler),
-        (API_PREFIX + r"/openapi\.yaml", SpecHandler),
-    ], default_handler_class=NotFoundHandler)
+    return tornado.web.Application(ROUTES,
+                                   default_handler_class=NotFoundHandler)
 
 
 class NotFoundHandler(BaseHandler):

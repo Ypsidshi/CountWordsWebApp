@@ -108,5 +108,10 @@ class ServiceTest(AsyncHTTPTestCase):
         self.assertIn("text/html", r.headers["Content-Type"])
 
     def test_spec_paths_match_routes(self):
-        self.assertEqual(set(SPEC["paths"]),
-                         {"/api/v1/health", "/api/v1/word-lengths"})
+        routes = {pattern.replace("\\", "") for pattern, _ in service.ROUTES}
+        self.assertEqual(set(SPEC["paths"]), routes)
+
+    def test_deeply_nested_json(self):
+        r = self.post(None, raw="[" * 100000)
+        self.assertEqual(r.code, 400)
+        self.assertEqual(json.loads(r.body)["error"]["code"], "invalid_json")

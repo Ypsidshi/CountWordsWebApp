@@ -35,6 +35,15 @@ class ExtractWordsTest(unittest.TestCase):
     def test_latin_and_cyrillic(self):
         self.assertEqual(wl.extract_words("Hello, мир!"), ["Hello", "мир"])
 
+    def test_punctuation_without_space_separates(self):
+        self.assertEqual(wl.extract_words("раз,два,три"),
+                         ["раз", "два", "три"])
+        self.assertEqual(wl.extract_words("Москва—столица"),
+                         ["Москва", "столица"])
+
+    def test_number_with_separator_is_one_word(self):
+        self.assertEqual(wl.extract_words("3.14 и 1,5"), ["314", "и", "15"])
+
     def test_only_punctuation(self):
         self.assertEqual(wl.extract_words("... !!! ??? —"), [])
 
@@ -102,8 +111,9 @@ class ReadTextTest(unittest.TestCase):
         return read
 
     def test_stops_on_empty_line(self):
-        data = iter(["первая", "вторая", "", "лишняя"])
-        self.assertEqual(wl.read_text(lambda: next(data)), "первая\nвторая")
+        data = iter(["первая", "", "вторая", "", "", "лишняя"])
+        self.assertEqual(wl.read_text(lambda: next(data)),
+                         "первая\n\nвторая")
 
     def test_stops_on_eof(self):
         data = iter(["строка"])
@@ -121,9 +131,10 @@ class ReadTextTest(unittest.TestCase):
 
 class EndToEndTest(unittest.TestCase):
     def run_program(self, stdin_text):
+        env = {**os.environ, "PYTHONUTF8": "1"}
         return subprocess.run([sys.executable, PROGRAM], input=stdin_text,
                               capture_output=True, text=True, encoding="utf-8",
-                              check=True).stdout
+                              env=env, check=True).stdout
 
     def test_example(self):
         out = self.run_program("Мама мыла раму, и рама стояла.\n\n")
@@ -133,6 +144,13 @@ class EndToEndTest(unittest.TestCase):
     def test_piped_input_without_empty_line(self):
         out = self.run_program("один два три")
         self.assertIn("Всего слов: 3", out)
+
+    def test_utf8_pipe_with_system_encoding(self):
+        env = {**os.environ, "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1251"}
+        r = subprocess.run([sys.executable, PROGRAM], env=env,
+                           input="Мама мыла раму".encode("utf-8"),
+                           capture_output=True, check=True)
+        self.assertRegex(r.stdout.decode("cp1251"), r"\b4 \|\s+3\b")
 
     def test_no_words(self):
         out = self.run_program("!!! ...\n")
